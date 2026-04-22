@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NicoKlas - Verleden Tijd 2.7</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Verdana&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --gevel-licht-greige: #e5e2db;
+            --gevel-donker-greige: #d1cdc3;
+        }
+        body { background-color: var(--gevel-licht-greige); font-family: 'Verdana', sans-serif; }
+        .strak-input { background: white; border: 1px solid black; border-radius: 0; padding: 0.5rem; width: 100%; font-size: 12px; }
+        
+        /* Verbeterde uitlijning van de regel */
+        .oefening-regel { 
+            display: flex; 
+            align-items: center; /* Stabielere uitlijning voor schrijflijn */
+            break-inside: avoid; /* Voorkomt dat een regel doormidden wordt geknipt bij print */
+        }
+        .schrijflijn { 
+            flex-grow: 1; 
+            border-bottom: 1px solid black; 
+            margin-left: 0.5rem; 
+            height: 1.4em; /* Vaste hoogte voor consistentie */
+        }
+
+        @media print {
+            .no-print { display: none !important; }
+            body { background-color: white !important; padding: 0 !important; }
+            .max-w-7xl { max-width: 100% !important; margin: 0 !important; }
+            .a4-container { 
+                box-shadow: none !important; 
+                padding: 1cm 1.5cm !important; 
+                width: 100% !important;
+                page-break-after: always;
+                min-height: 28cm; /* Iets minder dan A4 om overloop te voorkomen */
+                display: block !important; /* Geen flex-col in print om uitlijning bovenaan te houden */
+            }
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-8">
+        <aside class="no-print p-6 h-fit sticky top-8" style="background-color: var(--gevel-donker-greige); border: 1px solid black;">
+            <h2 class="text-[10px] font-bold uppercase tracking-widest text-black/50 mb-4">INSTELLINGEN</h2>
+            
+            <div class="mb-4">
+                <label class="text-xs font-bold uppercase text-black mb-1 block">Type</label>
+                <select id="wwType" class="strak-input">
+                    <option value="mix">Mix (Zwak & Sterk)</option>
+                    <option value="zwak">Zwakke werkwoorden</option>
+                    <option value="sterk">Sterke werkwoorden</option>
+                </select>
+            </div>
+
+            <div class="mb-4">
+                <label class="text-xs font-bold uppercase text-black mb-1 block">Kolommen</label>
+                <select id="kolomAantal" class="strak-input">
+                    <option value="grid-cols-1">1 kolom</option>
+                    <option value="grid-cols-2">2 kolommen</option>
+                </select>
+            </div>
+
+            <div class="mb-4">
+                <label class="text-xs font-bold uppercase text-black mb-1 block">Aantal oefeningen: <span id="countVal">20</span></label>
+                <input type="range" id="exCount" min="5" max="60" value="20" class="w-full accent-black">
+            </div>
+
+            <div class="mb-4">
+                <label class="text-xs font-bold uppercase text-black mb-1 block">Lettergrootte: <span id="fsVal">16</span>px</label>
+                <input type="range" id="fontSize" min="12" max="24" value="16" class="w-full accent-black">
+            </div>
+
+            <div class="mb-4">
+                <label class="text-xs font-bold uppercase text-black mb-1 block">Regelafstand: <span id="lhVal">20</span>px</label>
+                <input type="range" id="lineSpacing" min="5" max="60" value="20" class="w-full accent-black">
+            </div>
+
+            <div class="mb-6">
+                <label class="text-xs font-bold uppercase text-black mb-1 block">Opties</label>
+                <div class="flex items-center gap-2">
+                    <input type="checkbox" id="verbeterblad" class="accent-black">
+                    <span class="text-xs font-bold uppercase">Verbeterblad genereren</span>
+                </div>
+            </div>
+
+            <button onclick="generate()" class="w-full bg-black text-white text-xs font-bold uppercase tracking-widest py-4 mb-3">GENEREER</button>
+            <button onclick="window.print()" class="w-full bg-white border border-black text-black text-xs font-bold uppercase tracking-widest py-4">PRINT</button>
+        </aside>
+
+        <main class="md:col-span-3" id="main-content">
+            </main>
+    </div>
+
+    <script>
+        const databaseZwak = [
+            {inf:'werken', s:'werkte', m:'werkten'}, {inf:'maken', s:'maakte', m:'maakten'}, {inf:'spelen', s:'speelde', m:'speelden'},
+            {inf:'leren', s:'leerde', m:'leerden'}, {inf:'wonen', s:'woonde', m:'woonden'}, {inf:'koken', s:'kookte', m:'kookten'},
+            {inf:'fietsen', s:'fietste', m:'fietsten'}, {inf:'praten', s:'praatte', m:'praatten'}, {inf:'luisteren', s:'luisterde', m:'luisterden'},
+            {inf:'wandelen', s:'wandelde', m:'wandelden'}, {inf:'reizen', s:'reisde', m:'reisden'}, {inf:'studeren', s:'studeerde', m:'studeerden'},
+            {inf:'antwoorden', s:'antwoordde', m:'antwoordden'}, {inf:'tekenen', s:'tekende', m:'tekenden'}, {inf:'bouwen', s:'bouwde', m:'bouwden'},
+            {inf:'leven', s:'leefde', m:'leefden'}, {inf:'bellen', s:'belde', m:'belden'}, {inf:'hopen', s:'hoopte', m:'hoopten'},
+            {inf:'lachen', s:'lachte', m:'lachten'}, {inf:'wachten', s:'wachtte', m:'wachtten'}, {inf:'openen', s:'opende', m:'openden'},
+            {inf:'testen', s:'testte', m:'testten'}, {inf:'parkeren', s:'parkeerde', m:'parkeerden'}, {inf:'betalen', s:'betaalde', m:'betaalden'},
+            {inf:'proberen', s:'probeerde', m:'probeerden'}, {inf:'veranderen', s:'veranderde', m:'veranderden'}, {inf:'verbeteren', s:'verbeterde', m:'verbeterden'},
+            {inf:'herinneren', s:'herinnerde', m:'herinnerden'}, {inf:'oefenen', s:'oefende', m:'oefenden'}, {inf:'regelen', s:'regelde', m:'regelden'},
+            {inf:'sparen', s:'spaarde', m:'spaarden'}, {inf:'sturen', s:'stuurde', m:'stuurden'}, {inf:'typen', s:'typte', m:'typten'},
+            {inf:'vertalen', s:'vertaalde', m:'vertaalden'}, {inf:'verzamelen', s:'verzamelde', m:'verzamelden'}, {inf:'wassen', s:'waste', m:'vasten'},
+            {inf:'poetsen', s:'poetste', m:'poetsten'}, {inf:'redden', s:'redde', m:'redden'}, {inf:'schilderen', s:'schilderde', m:'schilderden'},
+            {inf:'schoppen', s:'schopte', m:'schopten'}, {inf:'tellen', s:'telde', m:'telden'}, {inf:'vullen', s:'vulde', m:'vulden'},
+            {inf:'zwaaien', s:'zwaaide', m:'zwaaiden'}, {inf:'zuchten', s:'zuchtte', m:'zuchtten'}, {inf:'zweten', s:'zweette', m:'zweetten'},
+            {inf:'zorgen', s:'zorgde', m:'zorgden'}, {inf:'zeuren', s:'zeurde', m:'zeurden'}, {inf:'printen', s:'printte', m:'printten'},
+            {inf:'mailen', s:'mailde', m:'mailden'}, {inf:'plannen', s:'plande', m:'planden'}, {inf:'huren', s:'huurde', m:'huurden'},
+            {inf:'verhuizen', s:'verhuisde', m:'verhuisden'}, {inf:'drogen', s:'droogde', m:'droogden'}, {inf:'lenen', s:'leende', m:'leenden'}
+        ];
+
+        const databaseSterk = [
+            {inf:'gaan', s:'ging', m:'gingen'}, {inf:'komen', s:'kwam', m:'kwamen'}, {inf:'zien', s:'zag', m:'zagen'},
+            {inf:'nemen', s:'nam', m:'namen'}, {inf:'geven', s:'gaf', m:'gaven'}, {inf:'eten', s:'at', m:'aten'},
+            {inf:'drinken', s:'dronk', m:'dronken'}, {inf:'slapen', s:'sliep', m:'sliepen'}, {inf:'lopen', s:'liep', m:'liepen'},
+            {inf:'lezen', s:'las', m:'lazen'}, {inf:'schrijven', s:'schreef', m:'schreven'}, {inf:'spreken', s:'sprak', m:'spraken'},
+            {inf:'helpen', s:'hielp', m:'hielpen'}, {inf:'vinden', s:'vond', m:'vonden'}, {inf:'denken', s:'dacht', m:'dachten'},
+            {inf:'brengen', s:'bracht', m:'brachten'}, {inf:'kopen', s:'kocht', m:'kochten'}, {inf:'zoeken', s:'zocht', m:'zochten'},
+            {inf:'trekken', s:'trok', m:'trokken'}, {inf:'vliegen', s:'vloog', m:'vlogen'}, {inf:'houden', s:'hield', m:'hielden'},
+            {inf:'vallen', s:'viel', m:'vielen'}, {inf:'zitten', s:'zat', m:'zaten'}, {inf:'liggen', s:'lag', m:'lagen'},
+            {inf:'beginnen', s:'begon', m:'begonnen'}, {inf:'breken', s:'brak', m:'braken'}, {inf:'kiezen', s:'koos', m:'kozen'},
+            {inf:'verliezen', s:'verloor', m:'verloren'}, {inf:'rijden', s:'reed', m:'reden'}, {inf:'stijgen', s:'steeg', m:'stegen'},
+            {inf:'zwijgen', s:'zweeg', m:'zwegen'}, {inf:'bijten', s:'beet', m:'beten'}, {inf:'glijden', s:'gleed', m:'gleden'},
+            {inf:'schieten', s:'schoot', m:'schoten'}, {inf:'wegen', s:'woog', m:'wogen'}
+        ];
+
+        const personen = ['ik', 'jij', 'hij/zij', 'wij', 'jullie', 'zij (mv)'];
+
+        function createPage(isVerbeter, dataset, badge) {
+            const container = document.createElement('div');
+            container.className = 'a4-container bg-white shadow-lg p-12 min-h-[29.7cm] flex flex-col mb-8';
+            
+            const header = `
+                <header class="flex justify-between items-end border-b-2 border-black pb-2 mb-8">
+                    <div class="flex items-center gap-4">
+                        <h1 class="text-3xl font-black uppercase tracking-tighter">VERLEDEN TIJD ${isVerbeter ? ' (CORRECTIE)' : ''}</h1>
+                        <span class="bg-black text-white px-3 py-1 text-xs font-bold uppercase">${badge}</span>
+                    </div>
+                    <div class="text-[10px] font-bold text-gray-400 uppercase pb-1">Naam: ............................................................</div>
+                </header>`;
+            
+            const list = document.createElement('div');
+            const kolommen = document.getElementById('kolomAantal').value;
+            // content-start zorgt dat regels niet over de hele pagina worden uitgerekt
+            list.className = `grid ${kolommen} gap-x-12 content-start`; 
+            
+            const spacing = document.getElementById('lineSpacing').value;
+            const size = document.getElementById('fontSize').value;
+
+            dataset.forEach(item => {
+                const row = document.createElement('div');
+                row.className = 'oefening-regel';
+                row.style.marginBottom = spacing + 'px';
+                row.style.fontSize = size + 'px';
+                row.innerHTML = `
+                    <span class="whitespace-nowrap">${item.p} (${item.inf})</span>
+                    <div class="schrijflijn">${isVerbeter ? `<span class="font-bold pl-2 text-black">${item.c}</span>` : ''}</div>
+                `;
+                list.appendChild(row);
+            });
+
+            container.innerHTML = header;
+            container.appendChild(list);
+            
+            // Footer direct onder de lijst zonder flex-grow
+            const footer = document.createElement('footer');
+            footer.className = "mt-4 flex justify-end border-t border-gray-100 pt-2";
+            footer.innerHTML = `<span class="text-[9px] text-gray-300 font-bold uppercase">CC BY-NC-SA 4.0 NicoKlas</span>`;
+            container.appendChild(footer);
+
+            return container;
+        }
+
+        function generate() {
+            const main = document.getElementById('main-content');
+            main.innerHTML = '';
+            const type = document.getElementById('wwType').value;
+            const wantVerbeter = document.getElementById('verbeterblad').checked;
+            const count = parseInt(document.getElementById('exCount').value);
+            
+            let pool = [];
+            if(type === 'zwak') pool = [...databaseZwak];
+            else if(type === 'sterk') pool = [...databaseSterk];
+            else pool = [...databaseZwak, ...databaseSterk];
+            
+            const shuffledPool = pool.sort(() => Math.random() - 0.5);
+            
+            const finalDataset = [];
+            for(let i = 0; i < count; i++) {
+                const baseItem = shuffledPool[i % shuffledPool.length];
+                const p = personen[Math.floor(Math.random() * personen.length)];
+                const isMv = ['wij', 'jullie', 'zij (mv)'].includes(p);
+                
+                finalDataset.push({
+                    inf: baseItem.inf,
+                    p: p,
+                    c: isMv ? baseItem.m : baseItem.s
+                });
+            }
+
+            const badge = type.toUpperCase();
+            main.appendChild(createPage(false, finalDataset, badge));
+            if(wantVerbeter) main.appendChild(createPage(true, finalDataset, badge));
+            updateLabels();
+        }
+
+        function updateLabels() {
+            document.getElementById('fsVal').innerText = document.getElementById('fontSize').value;
+            document.getElementById('lhVal').innerText = document.getElementById('lineSpacing').value;
+            document.getElementById('countVal').innerText = document.getElementById('exCount').value;
+        }
+
+        ['fontSize', 'lineSpacing', 'exCount'].forEach(id => {
+            document.getElementById(id).addEventListener('input', () => {
+                updateLabels();
+                const fs = document.getElementById('fontSize').value;
+                const lh = document.getElementById('lineSpacing').value;
+                document.querySelectorAll('.oefening-regel').forEach(el => {
+                    el.style.fontSize = fs + 'px';
+                    el.style.marginBottom = lh + 'px';
+                });
+            });
+        });
+        
+        generate();
+    </script>
+</body>
+</html>
